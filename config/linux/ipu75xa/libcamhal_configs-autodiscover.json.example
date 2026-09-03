@@ -22,13 +22,16 @@
 // each one is actually present via the live media graph); listing a sensor name in
 // "autoDiscoverSensors" additionally selects it to be self discovered instead of
 // loaded from "sensors/<name>.json" -- CameraParserInvoker builds its CameraInfo
-// purely from SensorNodeDiscovery, deriving the sensor's own subdev entity name
-// ("<sensor name> <I2CBus>", e.g. "isx031 a-0" for "isx031-a-0") from the resolved
-// CSI port/I2C bus the same way a hand-authored "$I2CBUS" placeholder would (see
-// CameraSensorsParser::runAutoDiscovery). Once a sensor is listed here its
+// purely from SensorNodeDiscovery, starting from the sensor's own subdev entity.
+// That entity is named explicitly per sensor ({"name":..., "entity":...}), or, with
+// the plain-string form, derived as "<sensor name> <I2CBus>" (e.g. "isx031 a-0" for
+// "isx031-a-0") from the resolved CSI port/I2C bus the same way a hand-authored
+// "$I2CBUS" placeholder would (see CameraSensorsParser::runAutoDiscovery). Deriving
+// it only works while one sensor of a given kind sits behind a CSI-2 port: several
+// virtual channels of the same sensor on one port all derive the same name, so those
+// must be named explicitly. Once a sensor is listed here its
 // "sensors/<name>.json" file is never opened at all -- it can be deleted entirely
 // (the older per-sensor "discoverSensorEntity" JSON key has been removed --
-// runAutoDiscovery derives the subdev entity name internally, so
 // "autoDiscoverSensors" is now the only way to trigger self discovery). Sensors
 // not listed in "autoDiscoverSensors" -- "ov13b10-uf" here -- fall back to loading
 // "sensors/<name>.json" exactly as before, so Bayer/RAW sensors needing ISP/PSys/3A
@@ -47,7 +50,17 @@
         //  files are needed for these. ov13b10-uf keeps its hand-authored
         //  sensors/ov13b10-uf.json since it is a true Bayer/RAW sensor (SGRBG10,
         //  enableAIQ: true) needing ISP demosaic/3A tuning.
-        "autoDiscoverSensors": ["isx031-1", "isx031-a", "ar0233-1"],
+        //
+        //  The two isx031 cameras are two virtual channels of the same sensor kind
+        //  behind one max9x deserializer on CSI-2 port 0, so both would derive the
+        //  same "isx031 <I2CBus>" entity name and collapse onto one channel. They must
+        //  therefore name their own subdev entity explicitly. ar0233-1 is alone behind
+        //  its port, so the plain-string form is enough and the name is derived.
+        "autoDiscoverSensors": [
+            { "name": "isx031-1", "entity": "isx031 a-0" },
+            { "name": "isx031-a", "entity": "isx031 b-0" },
+            "ar0233-1"
+        ],
         //  The value format of availableSensors is "sensor name"-wf/uf-"CSI port ID".
         //  wf is world facing, and uf is user facing.
         "availableSensors": ["isx031-1-0", "isx031-a-0", "ar0233-1-3", "ov13b10-uf-2"],

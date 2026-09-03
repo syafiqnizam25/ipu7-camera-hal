@@ -21,6 +21,8 @@
 #include <string>
 #include <vector>
 
+#include "iutils/CameraLog.h"
+
 namespace icamera {
 
 CameraCommonParser::CameraCommonParser(PlatformData::StaticCfg* cfg) : mStaticCfg(cfg) {}
@@ -62,8 +64,28 @@ bool CameraCommonParser::run(const std::string& filename) {
     }
     if (node.isMember("autoDiscoverSensors")) {
         auto ele = node["autoDiscoverSensors"];
-        for (Json::Value::ArrayIndex i = 0; i < ele.size(); ++i)
-            mStaticCfg->mCommonConfig.autoDiscoverSensors.push_back(ele[i].asString());
+        for (Json::Value::ArrayIndex i = 0; i < ele.size(); ++i) {
+            // Two accepted spellings per entry: a plain sensor name, letting
+            // runAutoDiscovery() derive the subdev entity to start from, or an object
+            // naming that entity explicitly, which is required whenever the derived
+            // name would be ambiguous (several virtual channels of one sensor kind
+            // behind a single CSI-2 port).
+            //   "isx031-a",
+            //   { "name": "isx031-1", "entity": "isx031 a-0" }
+            if (ele[i].isObject()) {
+                if (!ele[i].isMember("name")) {
+                    LOGE("%s: autoDiscoverSensors entry %u has no \"name\", ignored",
+                         __func__, i);
+                    continue;
+                }
+                const std::string name = ele[i]["name"].asString();
+                const std::string entity =
+                    ele[i].isMember("entity") ? ele[i]["entity"].asString() : std::string();
+                mStaticCfg->mCommonConfig.autoDiscoverSensors[name] = entity;
+            } else {
+                mStaticCfg->mCommonConfig.autoDiscoverSensors[ele[i].asString()] = std::string();
+            }
+        }
     }
     return true;
 }

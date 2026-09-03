@@ -18,7 +18,7 @@
 
 #include "CameraParserInvoker.h"
 
-#include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 #include <utility>
@@ -48,21 +48,24 @@ void CameraParserInvoker::parseSensors() {
         return;
     }
 
-    const std::vector<std::string>& autoDiscoverList = mStaticCfg->mCommonConfig.autoDiscoverSensors;
+    const std::map<std::string, std::string>& autoDiscoverMap =
+        mStaticCfg->mCommonConfig.autoDiscoverSensors;
 
     for (const auto& sensor : allSensors) {
         ++mNumSensors;
 
-        const bool autoDiscover = std::find(autoDiscoverList.begin(), autoDiscoverList.end(),
-                                            sensor.first) != autoDiscoverList.end();
-        if (autoDiscover) {
-            // No "sensors/<name>.json" file needed at all: CameraSensorsParser derives
-            // the sensor's own subdev entity name internally from the resolved I2C bus.
+        const auto autoDiscoverIt = autoDiscoverMap.find(sensor.first);
+        if (autoDiscoverIt != autoDiscoverMap.end()) {
+            // No "sensors/<name>.json" file needed at all. The entity discovery starts
+            // walking from is either named explicitly in the config, or derived by
+            // CameraSensorsParser from the resolved I2C bus when left empty.
             // See CameraSensorsParser::runAutoDiscovery / SensorNodeDiscovery.
-            LOGI("%s: auto discovering sensor '%s'", __func__, sensor.first.c_str());
+            const std::string& entityOverride = autoDiscoverIt->second;
+            LOGI("%s: auto discovering sensor '%s'%s%s", __func__, sensor.first.c_str(),
+                 entityOverride.empty() ? "" : " from entity ", entityOverride.c_str());
 
             CameraSensorsParser cameraSensorsParser(mMediaCtl, mStaticCfg, sensor.second);
-            const bool ret = cameraSensorsParser.runAutoDiscovery(sensor.first);
+            const bool ret = cameraSensorsParser.runAutoDiscovery(sensor.first, entityOverride);
             if (!ret)
                 LOGE("%s, auto discovery of '%s' failed!", __func__, sensor.first.c_str());
             else

@@ -226,7 +226,15 @@ struct CommonConfig {
     // isn't listed here still falls back to loading "sensors/<name>.json" as usual --
     // this is how Bayer/RAW sensors needing ISP/PSys/3A tuning coexist on the same
     // board as self-discovered ones.
-    std::vector<std::string> autoDiscoverSensors;
+    //
+    // Maps that sensor name to the v4l2 subdev entity discovery should start walking
+    // from, e.g. "isx031-1" -> "isx031 a-0". An empty value asks
+    // CameraSensorsParser::runAutoDiscovery() to derive the entity name instead, which
+    // it can only do unambiguously when a single sensor of a given kind sits behind a
+    // CSI-2 port: several virtual channels of the same sensor on one port (the isx031
+    // behind a max9x deserializer case) all derive the same name, so those must name
+    // their entity explicitly to be told apart.
+    std::map<std::string, std::string> autoDiscoverSensors;
 
     CommonConfig() {
         xmlVersion = 1.0;

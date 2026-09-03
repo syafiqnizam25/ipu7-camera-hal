@@ -1342,7 +1342,8 @@ void CameraSensorsParser::updateLensName() {
     }
 }
 
-bool CameraSensorsParser::runAutoDiscovery(const std::string& sensorName) {
+bool CameraSensorsParser::runAutoDiscovery(const std::string& sensorName,
+                                           const std::string& sensorEntityOverride) {
     mCurCam = new PlatformData::StaticCfg::CameraInfo;
     mCurCam->sensorName = sensorName;
     mCurCam->sensorDescription = sensorName + " (self discovered)";
@@ -1351,15 +1352,23 @@ bool CameraSensorsParser::runAutoDiscovery(const std::string& sensorName) {
     updateNVMDir();
     updateLensName();
 
-    // "isx031-1" -> base sensor name "isx031"; the live subdev entity name is then
-    // "<base sensor name> <I2CBus>", e.g. "isx031 a-0", exactly what "$I2CBUS" resolves
-    // to in a hand-authored MediaCtlConfig (see resolveI2CBusString()).
-    std::string baseSensorName = sensorName;
-    auto dashPos = baseSensorName.find_first_of('-');
-    if (dashPos != std::string::npos) {
-        baseSensorName = baseSensorName.substr(0, dashPos);
+    std::string sensorEntityName = sensorEntityOverride;
+    if (sensorEntityName.empty()) {
+        // "isx031-1" -> base sensor name "isx031"; the live subdev entity name is then
+        // "<base sensor name> <I2CBus>", e.g. "isx031 a-0", exactly what "$I2CBUS"
+        // resolves to in a hand-authored MediaCtlConfig (see resolveI2CBusString()).
+        //
+        // This derivation cannot distinguish several virtual channels of the same
+        // sensor kind behind one CSI-2 port -- they share both the base name and the
+        // bus, so they would all be discovered as the same entity. Such boards have to
+        // name the entity explicitly per sensor in "autoDiscoverSensors".
+        std::string baseSensorName = sensorName;
+        auto dashPos = baseSensorName.find_first_of('-');
+        if (dashPos != std::string::npos) {
+            baseSensorName = baseSensorName.substr(0, dashPos);
+        }
+        sensorEntityName = baseSensorName + " " + mI2CBus;
     }
-    const std::string sensorEntityName = baseSensorName + " " + mI2CBus;
 
     discoverSensorMediaCtlConfig(sensorEntityName);
 
