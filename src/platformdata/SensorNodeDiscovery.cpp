@@ -188,20 +188,6 @@ MediaCtlConf SensorNodeDiscovery::buildMediaCtlConf(const std::vector<HopState>&
         link.enable = true;
         mc.links.push_back(link);
 
-        // routing: only meaningful (and only recorded) when this hop's discovered
-        // stream id actually changed, i.e. the entity has a real routing table.
-        if (i > 0 && cur.srcStream != cur.sinkStream) {
-            McRoute route;
-            route.entityName = cur.node.entityName;
-            route.entity = mMediaCtl->getEntityIdByName(cur.node.entityName);
-            route.sinkPad = cur.node.sinkPad;
-            route.sinkStream = cur.sinkStream;
-            route.srcPad = cur.node.srcPad;
-            route.srcStream = cur.srcStream;
-            route.flag = V4L2_SUBDEV_ROUTE_FL_ACTIVE;
-            mc.routings[route.entityName].push_back(route);
-        }
-
         // format on the current hop's source pad, geometry substituted for the
         // requested mode (same assumption the hand-authored isx031 JSON makes: the
         // routing/pad topology is identical across native sensor modes, only the
@@ -226,6 +212,16 @@ MediaCtlConf SensorNodeDiscovery::buildMediaCtlConf(const std::vector<HopState>&
     videoNode.name = last.node.entityName;
     videoNode.videoNodeType = VIDEO_GENERIC;
     mc.videoNodes.push_back(videoNode);
+
+    videoNode.name = hops.front().node.entityName;
+    videoNode.videoNodeType = VIDEO_PIXEL_ARRAY;
+    mc.videoNodes.push_back(videoNode);
+
+    if (hops.size() >= 3) {
+        videoNode.name = hops[hops.size() - 2].node.entityName;
+        videoNode.videoNodeType = VIDEO_ISYS_RECEIVER;
+        mc.videoNodes.push_back(videoNode);
+    }
 
     return mc;
 }
@@ -412,7 +408,7 @@ bool SensorNodeDiscovery::discover(const std::string& sensorEntityName,
         cfg.format = format;
         cfg.width = width;
         cfg.height = height;
-        cfg.field = hops[0].field;
+        cfg.field = V4L2_FIELD_ANY;
 
         outConfs->push_back(buildMediaCtlConf(hops, mcId, width, height, format, cfg.field));
         (*outStreamMap)[mcId].push_back(cfg);
@@ -428,7 +424,7 @@ bool SensorNodeDiscovery::discover(const std::string& sensorEntityName,
         cfg.format = format;
         cfg.width = hops[0].width;
         cfg.height = hops[0].height;
-        cfg.field = hops[0].field;
+        cfg.field = V4L2_FIELD_ANY;
 
         outConfs->push_back(
             buildMediaCtlConf(hops, 0, hops[0].width, hops[0].height, format, cfg.field));

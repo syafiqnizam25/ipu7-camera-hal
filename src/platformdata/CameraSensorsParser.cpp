@@ -1347,8 +1347,9 @@ bool CameraSensorsParser::runAutoDiscovery(const std::string& sensorName,
     mCurCam = new PlatformData::StaticCfg::CameraInfo;
     mCurCam->sensorName = sensorName;
     mCurCam->sensorDescription = sensorName + " (self discovered)";
+    mCurCam->mUsePSysProcessor = false;
 
-    resolveCsiPortAndI2CBus();
+    resolveCsiPortAndI2CBus(Json::Value(Json::arrayValue));
     updateNVMDir();
     updateLensName();
 

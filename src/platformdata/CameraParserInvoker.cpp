@@ -164,7 +164,7 @@ void CameraParserInvoker::dumpSensorInfo(void) {
     }
 
     LOG3("@%s, sensor number: %d ==================", __func__, mNumSensors);
-    for (int i = 0; i < mNumSensors; i++) {
+    for (size_t i = 0; i < mStaticCfg->mCameras.size(); i++) {
         LOG3("Dump for mCameras[%d].sensorName:%s, mISysFourcc:%d", i,
              mStaticCfg->mCameras[i].sensorName.c_str(), mStaticCfg->mCameras[i].mISysFourcc);
 

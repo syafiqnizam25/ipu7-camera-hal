@@ -277,9 +277,9 @@ class MediaControl {
     /**
      * \brief Discover an already-active link chain, self discovery entry point.
      *
-     * Starting at 'startEntityName' (typically a sensor entity), follow the single
-     * MEDIA_LNK_FL_ENABLED source link out of each entity until a plain video device
-     * node (MEDIA_ENT_T_V4L2_VIDEO) is reached. This assumes the links have already
+    * Starting at 'startEntityName' (typically a sensor entity), follow active routes
+    * and their enabled source links until a plain video device node
+    * (MEDIA_ENT_T_V4L2_VIDEO) is reached. This assumes the links have already
      * been set up out-of-band (e.g. by a udev/board-init service, or default kernel
      * routing) prior to the HAL starting; it never modifies the graph.
      *

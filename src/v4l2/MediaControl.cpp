@@ -1118,12 +1118,7 @@ int MediaControl::discoverActiveChain(const std::string& startEntityName,
 
     chain->clear();
     int sinkPad = -1;
-    // Follow the media graph as far as it is already linked/enabled, i.e. as it was
-    // configured out-of-band. Every entity in this kind of capture chain (sensor,
-    // optional serializer/deserializer bridge, CSI2 receiver) has exactly one enabled
-    // outgoing link, so a linear walk is sufficient; internal 1-to-N multiplexing
-    // (e.g. GMSL virtual channels) is handled by the entity's routing table, not by
-    // multiple physical links, and is discovered separately via GetRouting().
+    int stream = 0;
     while (true) {
         DiscoveredNode node;
         node.entityName = cur->info.name;
@@ -1137,13 +1132,39 @@ int MediaControl::discoverActiveChain(const std::string& startEntityName,
             return OK;
         }
 
+        int sourcePad = -1;
+        if (sinkPad >= 0) {
+            V4L2Subdevice subdev(cur->devname);
+            if (subdev.Open(O_RDWR) != 0) return UNKNOWN_ERROR;
+            std::vector<v4l2_subdev_route> routes(64);
+            uint32_t numRoutes = routes.size();
+            int ret = subdev.GetRouting(routes.data(), &numRoutes);
+            subdev.Close();
+            if (ret == 0) {
+                if (numRoutes > routes.size()) return UNKNOWN_ERROR;
+                int sourceStream = stream;
+                for (uint32_t i = 0; i < numRoutes; ++i) {
+                    const auto& route = routes[i];
+                    if (!(route.flags & V4L2_SUBDEV_ROUTE_FL_ACTIVE) ||
+                        route.sink_pad != static_cast<uint32_t>(sinkPad) ||
+                        route.sink_stream != static_cast<uint32_t>(stream)) continue;
+                    if (sourcePad >= 0) return UNKNOWN_ERROR;
+                    sourcePad = route.source_pad;
+                    sourceStream = route.source_stream;
+                }
+                if (sourcePad < 0) return UNKNOWN_ERROR;
+                stream = sourceStream;
+            }
+        }
+
         MediaLink* outLink = nullptr;
         for (unsigned int i = 0U; i < cur->numLinks; ++i) {
             MediaLink* link = &cur->links[i];
             if (!(link->flags & MEDIA_LNK_FL_ENABLED)) continue;
             if (link->source->entity != cur) continue;
+            if (sourcePad >= 0 && link->source->index != static_cast<uint32_t>(sourcePad)) continue;
+            if (outLink) return UNKNOWN_ERROR;
             outLink = link;
-            break;
         }
         if (!outLink) {
             LOGW("%s, entity %s has no enabled outgoing link; pipeline not configured "
