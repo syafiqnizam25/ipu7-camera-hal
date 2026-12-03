@@ -62,6 +62,10 @@ bool CameraCommonParser::run(const std::string& filename) {
     if (node.isMember("useGpuProcessor")) {
         mStaticCfg->mCommonConfig.useGpuProcessor = node["useGpuProcessor"].asBool();
     }
+    if (node.isMember("autoDiscoverAcpiTopology")) {
+        mStaticCfg->mCommonConfig.autoDiscoverAcpiTopology =
+            node["autoDiscoverAcpiTopology"].asBool();
+    }
     if (node.isMember("autoDiscoverSensors")) {
         auto ele = node["autoDiscoverSensors"];
         for (Json::Value::ArrayIndex i = 0; i < ele.size(); ++i) {
@@ -82,6 +86,10 @@ bool CameraCommonParser::run(const std::string& filename) {
                 const std::string entity =
                     ele[i].isMember("entity") ? ele[i]["entity"].asString() : std::string();
                 mStaticCfg->mCommonConfig.autoDiscoverSensors[name] = entity;
+                if (ele[i].isMember("acpiName")) {
+                    mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames[name] =
+                        ele[i]["acpiName"].asString();
+                }
             } else {
                 mStaticCfg->mCommonConfig.autoDiscoverSensors[ele[i].asString()] = std::string();
             }

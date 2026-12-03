@@ -351,6 +351,48 @@ void SensorNodeDiscovery::discoverVcInfo(const std::vector<HopState>& hops,
         outVcInfo->id, outVcInfo->count, receiver.node.entityName.c_str(), outVcInfo->groupId);
 }
 
+bool SensorNodeDiscovery::bindActiveTopology(const std::string& sensorEntityName,
+                                             std::vector<MediaCtlConf>* confs,
+                                             DiscoveredVcInfo* vcInfo) {
+    if (!confs || confs->empty() || !vcInfo) return false;
+
+    std::vector<HopState> hops;
+    if (!probeActiveTopology(sensorEntityName, &hops) || hops.size() < 3) return false;
+
+    for (const auto& conf : *confs) {
+        if (!conf.links.empty() || !conf.routings.empty() || !conf.formats.empty()) {
+            LOGE("%s: profile contains topology programming for '%s'", __func__,
+                 sensorEntityName.c_str());
+            return false;
+        }
+        for (const auto& node : conf.videoNodes) {
+            if (node.videoNodeType != VIDEO_GENERIC && node.videoNodeType != VIDEO_ISYS_RECEIVER &&
+                node.videoNodeType != VIDEO_PIXEL_ARRAY) {
+                LOGE("%s: unsupported profile node for '%s'", __func__, sensorEntityName.c_str());
+                return false;
+            }
+        }
+    }
+
+    for (auto& conf : *confs) {
+        conf.videoNodes.clear();
+        McVideoNode node;
+        node.name = hops.back().node.entityName;
+        node.videoNodeType = VIDEO_GENERIC;
+        conf.videoNodes.push_back(node);
+        node.name = hops[hops.size() - 2].node.entityName;
+        node.videoNodeType = VIDEO_ISYS_RECEIVER;
+        conf.videoNodes.push_back(node);
+        node.name = hops.front().node.entityName;
+        node.videoNodeType = VIDEO_PIXEL_ARRAY;
+        conf.videoNodes.push_back(node);
+    }
+
+    *vcInfo = DiscoveredVcInfo();
+    discoverVcInfo(hops, vcInfo);
+    return true;
+}
+
 bool SensorNodeDiscovery::discover(const std::string& sensorEntityName,
                                    std::vector<MediaCtlConf>* outConfs,
                                    std::map<int, stream_array_t>* outStreamMap,

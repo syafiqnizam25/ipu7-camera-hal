@@ -1391,8 +1391,61 @@ bool CameraSensorsParser::run(const std::string& filename) {
 
     if (root.isMember("CameraSettings") && root["CameraSettings"].isMember("Sensor")) {
         for (Json::Value::ArrayIndex i = 0; i < root["CameraSettings"]["Sensor"].size(); i++) {
+            const Json::Value& sensor = root["CameraSettings"]["Sensor"][i];
+            const std::string name = sensor.get("name", "").asString();
+            const std::size_t acpiSuffix = name.find("_acpi-");
+            std::string matchedEntity;
+            if (mStaticCfg->mCommonConfig.autoDiscoverAcpiTopology &&
+                acpiSuffix != std::string::npos && mMediaCtl) {
+                const std::string expectedPrefix = name.substr(0, acpiSuffix) + " ";
+                bool matchesSensor = false;
+                for (const auto& config : sensor["MediaCtlConfig"]) {
+                    for (const auto& node : config["videonode"]) {
+                        if (node.get("videoNodeType", "").asString() != "VIDEO_PIXEL_ARRAY" ||
+                            !node.isMember("acpiName")) continue;
+                        const std::string entity = mMediaCtl->acpiName2EntityName(
+                            node["acpiName"].asString());
+                        if (entity.compare(0, expectedPrefix.size(), expectedPrefix) == 0) {
+                            matchesSensor = true;
+                            matchedEntity = entity;
+                            break;
+                        }
+                    }
+                    if (matchesSensor) break;
+                }
+                if (!matchesSensor) {
+                    LOGI("%s: skipping '%s': no matching sensor at its ACPI path", __func__,
+                         name.c_str());
+                    continue;
+                }
+            }
             mCurCam = new PlatformData::StaticCfg::CameraInfo;
-            parseSensorSection(root["CameraSettings"]["Sensor"][i]);
+            parseSensorSection(sensor);
+            if (mStaticCfg->mCommonConfig.autoDiscoverAcpiTopology &&
+                acpiSuffix != std::string::npos) {
+                SensorNodeDiscovery discovery(mMediaCtl);
+                SensorNodeDiscovery::DiscoveredVcInfo vcInfo;
+                if (!mMediaCtl || !discovery.bindActiveTopology(
+                        matchedEntity, &mCurCam->mMediaCtlConfs, &vcInfo)) {
+                    LOGE("%s: failed to discover active topology for '%s'", __func__,
+                         name.c_str());
+                    delete mCurCam;
+                    mCurCam = nullptr;
+                    continue;
+                }
+                // Same precedence as the YUV self discovery path: a hand-authored
+                // vcCount in the JSON (already parsed by parseSensorSection() above)
+                // always wins over what was just (re)discovered from the live graph.
+                if ((vcInfo.count != 0) && (mCurCam->mVCCount == 0)) {
+                    mCurCam->mVCCount = vcInfo.count;
+                    mCurCam->mVCId = vcInfo.id;
+                    if (mCurCam->mVCGroupId < 0) {
+                        mCurCam->mVCGroupId = vcInfo.groupId;
+                    }
+                }
+                LOGI("%s: bound '%s' to active topology from '%s'", __func__, name.c_str(),
+                     matchedEntity.c_str());
+            }
             updateNVMDir();
             updateLensName();
 

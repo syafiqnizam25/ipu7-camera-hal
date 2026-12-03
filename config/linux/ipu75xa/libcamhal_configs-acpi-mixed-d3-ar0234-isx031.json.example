@@ -1,0 +1,31 @@
+//
+// Matches acpi/ipu7/max96724_mixed_d3_ar0234_isx031.asl in
+// drivers.camera.scaling.sensor: DES0 CH00/CH01 = AR0234 RAW, CH02/CH03 = ISX031
+// YUV; DES1 CH00/CH01 = ISX031 YUV, CH02/CH03 = AR0234 RAW. Every ACPI position is
+// listed for both sensor kinds below -- whichever kind isn't actually wired to a
+// given position is skipped automatically (see getAvailableSensors()/run() ACPI
+// model check), so this same file works for either DES0<->DES1 wiring order.
+//
+{
+    "Common": {
+        "version": 1.0,
+        "platform": "IPU7",
+        "availableSensors": [
+            "isx031-1-0", "isx031-2-0", "isx031-3-0", "isx031-4-0",
+            "isx031-5-2", "isx031-6-2", "isx031-7-2", "isx031-8-2",
+            "ar0234"
+        ],
+        "autoDiscoverSensors": [
+            { "name": "isx031-1", "acpiName": "\\_SB_.PC00.DES0.CH00.SER0.CAM0" },
+            { "name": "isx031-2", "acpiName": "\\_SB_.PC00.DES0.CH01.SER1.CAM1" },
+            { "name": "isx031-3", "acpiName": "\\_SB_.PC00.DES0.CH02.SER2.CAM2" },
+            { "name": "isx031-4", "acpiName": "\\_SB_.PC00.DES0.CH03.SER3.CAM3" },
+            { "name": "isx031-5", "acpiName": "\\_SB_.PC00.DES1.CH00.SER0.CAM0" },
+            { "name": "isx031-6", "acpiName": "\\_SB_.PC00.DES1.CH01.SER1.CAM1" },
+            { "name": "isx031-7", "acpiName": "\\_SB_.PC00.DES1.CH02.SER2.CAM2" },
+            { "name": "isx031-8", "acpiName": "\\_SB_.PC00.DES1.CH03.SER3.CAM3" }
+        ],
+        "autoDiscoverAcpiTopology": true,
+        "videoStreamNum": 2
+    }
+}

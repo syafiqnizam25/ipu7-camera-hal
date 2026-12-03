@@ -101,6 +101,9 @@ class SensorNodeDiscovery {
                  std::vector<double>* outFpsRange = nullptr,
                  DiscoveredVcInfo* outVcInfo = nullptr);
 
+    bool bindActiveTopology(const std::string& sensorEntityName,
+                            std::vector<MediaCtlConf>* confs, DiscoveredVcInfo* vcInfo);
+
  private:
     // One hop of the discovered active chain, augmented with the live format/routing
     // state read back from the corresponding subdev/video node.

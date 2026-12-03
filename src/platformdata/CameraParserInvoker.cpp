@@ -60,7 +60,12 @@ void CameraParserInvoker::parseSensors() {
             // walking from is either named explicitly in the config, or derived by
             // CameraSensorsParser from the resolved I2C bus when left empty.
             // See CameraSensorsParser::runAutoDiscovery / SensorNodeDiscovery.
-            const std::string& entityOverride = autoDiscoverIt->second;
+            std::string entityOverride = autoDiscoverIt->second;
+            const auto acpiIt = mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.find(
+                sensor.first);
+            if (acpiIt != mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.end()) {
+                entityOverride = mMediaCtl->acpiName2EntityName(acpiIt->second);
+            }
             LOGI("%s: auto discovering sensor '%s'%s%s", __func__, sensor.first.c_str(),
                  entityOverride.empty() ? "" : " from entity ", entityOverride.c_str());
 
@@ -127,6 +132,23 @@ std::vector<std::pair<std::string, SensorInfo>> CameraParserInvoker::getAvailabl
 
     std::vector<std::pair<std::string, SensorInfo>> availableSensors;
     for (const auto& sensor : sensorsList) {
+        const std::string sensorOutName = sensor.substr(0, sensor.find_last_of('-'));
+        const auto acpiIt = mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.find(
+            sensorOutName);
+        if (acpiIt != mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.end()) {
+            const std::string entity = mMediaCtl ? mMediaCtl->acpiName2EntityName(acpiIt->second)
+                                                 : std::string();
+            const std::string prefix =
+                sensorOutName.substr(0, sensorOutName.find_first_of('-')) + " ";
+            if (entity.compare(0, prefix.size(), prefix) == 0) {
+                SensorInfo sensorInfo = {entity, true};
+                availableSensors.push_back({sensorOutName, sensorInfo});
+            } else {
+                LOGI("%s: skipping '%s': no matching sensor at '%s'", __func__,
+                     sensorOutName.c_str(), acpiIt->second.c_str());
+            }
+            continue;
+        }
         if (sensor.find("-") == std::string::npos) {
             // sensors without suffix port number
             if (mMediaCtl && mMediaCtl->checkAvailableSensor(sensor)) {
