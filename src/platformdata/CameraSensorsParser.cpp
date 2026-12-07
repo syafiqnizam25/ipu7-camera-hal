@@ -1387,17 +1387,28 @@ bool CameraSensorsParser::runAutoDiscovery(const std::string& sensorName,
 }
 
 bool CameraSensorsParser::run(const std::string& filename) {
+    return runProfile(filename, std::string(), std::string());
+}
+
+bool CameraSensorsParser::runDiscoveryProfile(const std::string& filename,
+                                              const std::string& sensorModel,
+                                              const std::string& sensorEntity) {
+    return runProfile(filename, sensorModel, sensorEntity);
+}
+
+bool CameraSensorsParser::runProfile(const std::string& filename,
+                                     const std::string& sensorModel,
+                                     const std::string& sensorEntity) {
     Json::Value root = openJsonFile(filename);
 
     if (root.isMember("CameraSettings") && root["CameraSettings"].isMember("Sensor")) {
         for (Json::Value::ArrayIndex i = 0; i < root["CameraSettings"]["Sensor"].size(); i++) {
             const Json::Value& sensor = root["CameraSettings"]["Sensor"][i];
             const std::string name = sensor.get("name", "").asString();
-            const std::size_t acpiSuffix = name.find("_acpi-");
+            const bool discoverTopology = !sensorModel.empty();
             std::string matchedEntity;
-            if (mStaticCfg->mCommonConfig.autoDiscoverAcpiTopology &&
-                acpiSuffix != std::string::npos && mMediaCtl) {
-                const std::string expectedPrefix = name.substr(0, acpiSuffix) + " ";
+            if (discoverTopology && mMediaCtl) {
+                const std::string expectedPrefix = sensorModel + " ";
                 bool matchesSensor = false;
                 for (const auto& config : sensor["MediaCtlConfig"]) {
                     for (const auto& node : config["videonode"]) {
@@ -1405,7 +1416,8 @@ bool CameraSensorsParser::run(const std::string& filename) {
                             !node.isMember("acpiName")) continue;
                         const std::string entity = mMediaCtl->acpiName2EntityName(
                             node["acpiName"].asString());
-                        if (entity.compare(0, expectedPrefix.size(), expectedPrefix) == 0) {
+                        if (entity.compare(0, expectedPrefix.size(), expectedPrefix) == 0 &&
+                            (sensorEntity.empty() || entity == sensorEntity)) {
                             matchesSensor = true;
                             matchedEntity = entity;
                             break;
@@ -1421,8 +1433,7 @@ bool CameraSensorsParser::run(const std::string& filename) {
             }
             mCurCam = new PlatformData::StaticCfg::CameraInfo;
             parseSensorSection(sensor);
-            if (mStaticCfg->mCommonConfig.autoDiscoverAcpiTopology &&
-                acpiSuffix != std::string::npos) {
+            if (discoverTopology) {
                 SensorNodeDiscovery discovery(mMediaCtl);
                 SensorNodeDiscovery::DiscoveredVcInfo vcInfo;
                 if (!mMediaCtl || !discovery.bindActiveTopology(
@@ -1433,15 +1444,10 @@ bool CameraSensorsParser::run(const std::string& filename) {
                     mCurCam = nullptr;
                     continue;
                 }
-                // Same precedence as the YUV self discovery path: a hand-authored
-                // vcCount in the JSON (already parsed by parseSensorSection() above)
-                // always wins over what was just (re)discovered from the live graph.
-                if ((vcInfo.count != 0) && (mCurCam->mVCCount == 0)) {
-                    mCurCam->mVCCount = vcInfo.count;
-                    mCurCam->mVCId = vcInfo.id;
-                    if (mCurCam->mVCGroupId < 0) {
-                        mCurCam->mVCGroupId = vcInfo.groupId;
-                    }
+                mCurCam->mVCCount = vcInfo.count;
+                mCurCam->mVCId = vcInfo.id;
+                if (mCurCam->mVCGroupId < 0 && vcInfo.groupId >= 0) {
+                    mCurCam->mVCGroupId = vcInfo.groupId;
                 }
                 LOGI("%s: bound '%s' to active topology from '%s'", __func__, name.c_str(),
                      matchedEntity.c_str());

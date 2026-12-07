@@ -235,15 +235,13 @@ struct CommonConfig {
     // behind a max9x deserializer case) all derive the same name, so those must name
     // their entity explicitly to be told apart.
     std::map<std::string, std::string> autoDiscoverSensors;
-    std::map<std::string, std::string> autoDiscoverSensorAcpiNames;
-    bool autoDiscoverAcpiTopology;
+    std::map<std::string, std::string> autoDiscoverSensorProfiles;
 
     CommonConfig() {
         xmlVersion = 1.0;
         cameraNumber = -1;
         videoStreamNum = DEFAULT_VIDEO_STREAM_NUM;
         useGpuProcessor = false;
-        autoDiscoverAcpiTopology = false;
     }
 };
 

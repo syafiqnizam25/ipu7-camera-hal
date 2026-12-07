@@ -295,6 +295,8 @@ class MediaControl {
     int discoverActiveChain(const std::string& startEntityName,
                             std::vector<DiscoveredNode>* chain);
 
+    std::vector<std::pair<std::string, std::string>> getAcpiSensorEntities();
+
     bool checkAvailableSensor(const std::string& sensorEntityName);
     bool checkAvailableSensor(const std::string& sensorEntityName,
                               const std::string& sinkEntityName);

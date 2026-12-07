@@ -19,6 +19,7 @@
 #include "CameraParserInvoker.h"
 
 #include <map>
+#include <regex>
 #include <string>
 #include <vector>
 #include <utility>
@@ -56,16 +57,50 @@ void CameraParserInvoker::parseSensors() {
 
         const auto autoDiscoverIt = autoDiscoverMap.find(sensor.first);
         if (autoDiscoverIt != autoDiscoverMap.end()) {
+            if (sensor.first == "acpi" && autoDiscoverIt->second.empty() && mMediaCtl) {
+                const std::regex slotPattern("(^|\\.)DES([0-9])\\.CH0?([0-3])\\.SER[0-9]\\.CAM[0-9]$");
+                std::map<int, std::vector<std::string>> slots;
+                for (const auto& entity : mMediaCtl->getAcpiSensorEntities()) {
+                    std::smatch match;
+                    if (!std::regex_search(entity.second, match, slotPattern)) continue;
+                    const int deserializer = std::stoi(match[2].str());
+                    const int channel = std::stoi(match[3].str());
+                    const std::string model = entity.first.substr(0, entity.first.find(' '));
+                    if (mStaticCfg->mCommonConfig.autoDiscoverSensorProfiles.count(model)) continue;
+                    slots[deserializer * 4 + channel + 1].push_back(entity.first);
+                }
+                for (const auto& slot : slots) {
+                    if (slot.second.size() != 1) {
+                        LOGW("%s: multiple sensor entities for acpi-%d; skipping ambiguous slot",
+                             __func__, slot.first);
+                        continue;
+                    }
+                    const std::string name = "acpi-" + std::to_string(slot.first);
+                    SensorInfo sensorInfo = {slot.second.front(), true};
+                    CameraSensorsParser parser(mMediaCtl, mStaticCfg, sensorInfo);
+                    parser.runAutoDiscovery(name, slot.second.front());
+                }
+                continue;
+            }
+            const auto profile = mStaticCfg->mCommonConfig.autoDiscoverSensorProfiles.find(
+                sensor.first);
+            if (profile != mStaticCfg->mCommonConfig.autoDiscoverSensorProfiles.end()) {
+                const std::string sensorFileName = "sensors/" + profile->second + ".json";
+                const std::string sensorModel = autoDiscoverIt->second.empty()
+                    ? sensor.first.substr(0, sensor.first.find_first_of('-'))
+                    : autoDiscoverIt->second.substr(0, autoDiscoverIt->second.find_first_of(' '));
+                CameraSensorsParser cameraSensorsParser(mMediaCtl, mStaticCfg, sensor.second);
+                if (!cameraSensorsParser.runDiscoveryProfile(getJsonFileFullName(sensorFileName),
+                                                             sensorModel, autoDiscoverIt->second))
+                    LOGE("%s: loading discovery profile '%s' failed", __func__,
+                         sensorFileName.c_str());
+                continue;
+            }
             // No "sensors/<name>.json" file needed at all. The entity discovery starts
             // walking from is either named explicitly in the config, or derived by
             // CameraSensorsParser from the resolved I2C bus when left empty.
             // See CameraSensorsParser::runAutoDiscovery / SensorNodeDiscovery.
             std::string entityOverride = autoDiscoverIt->second;
-            const auto acpiIt = mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.find(
-                sensor.first);
-            if (acpiIt != mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.end()) {
-                entityOverride = mMediaCtl->acpiName2EntityName(acpiIt->second);
-            }
             LOGI("%s: auto discovering sensor '%s'%s%s", __func__, sensor.first.c_str(),
                  entityOverride.empty() ? "" : " from entity ", entityOverride.c_str());
 
@@ -132,20 +167,16 @@ std::vector<std::pair<std::string, SensorInfo>> CameraParserInvoker::getAvailabl
 
     std::vector<std::pair<std::string, SensorInfo>> availableSensors;
     for (const auto& sensor : sensorsList) {
-        const std::string sensorOutName = sensor.substr(0, sensor.find_last_of('-'));
-        const auto acpiIt = mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.find(
-            sensorOutName);
-        if (acpiIt != mStaticCfg->mCommonConfig.autoDiscoverSensorAcpiNames.end()) {
-            const std::string entity = mMediaCtl ? mMediaCtl->acpiName2EntityName(acpiIt->second)
-                                                 : std::string();
-            const std::string prefix =
-                sensorOutName.substr(0, sensorOutName.find_first_of('-')) + " ";
-            if (entity.compare(0, prefix.size(), prefix) == 0) {
-                SensorInfo sensorInfo = {entity, true};
-                availableSensors.push_back({sensorOutName, sensorInfo});
+        const std::string discoveryName = sensor.substr(0, sensor.find_last_of('-'));
+        const auto discovery = mStaticCfg->mCommonConfig.autoDiscoverSensors.find(discoveryName);
+        if (discovery != mStaticCfg->mCommonConfig.autoDiscoverSensors.end() &&
+            !discovery->second.empty()) {
+            if (mMediaCtl && mMediaCtl->getEntityIdByName(discovery->second) >= 0) {
+                SensorInfo sensorInfo = {discovery->second, true};
+                availableSensors.push_back({discoveryName, sensorInfo});
             } else {
-                LOGI("%s: skipping '%s': no matching sensor at '%s'", __func__,
-                     sensorOutName.c_str(), acpiIt->second.c_str());
+                LOGI("%s: skipping '%s': entity '%s' not found", __func__,
+                     discoveryName.c_str(), discovery->second.c_str());
             }
             continue;
         }

@@ -1108,6 +1108,16 @@ bool MediaControl::isMediaSourceEntity(const MediaEntity* entity) {
     return true;
 }
 
+std::vector<std::pair<std::string, std::string>> MediaControl::getAcpiSensorEntities() {
+    std::vector<std::pair<std::string, std::string>> sensors;
+    for (const auto& entity : mEntities) {
+        if (entity.info.type == MEDIA_ENT_T_V4L2_SUBDEV_SENSOR && entity.acpiname[0]) {
+            sensors.push_back({entity.info.name, entity.acpiname});
+        }
+    }
+    return sensors;
+}
+
 int MediaControl::discoverActiveChain(const std::string& startEntityName,
                                       std::vector<DiscoveredNode>* chain) {
     CheckAndLogError(!chain, BAD_VALUE, "%s, chain is nullptr", __func__);

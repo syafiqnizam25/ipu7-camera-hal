@@ -56,6 +56,8 @@ class CameraSensorsParser : public JsonParserBase {
     ~CameraSensorsParser();
 
     bool run(const std::string& filename) override final;
+    bool runDiscoveryProfile(const std::string& filename, const std::string& sensorModel,
+                             const std::string& sensorEntity);
 
     /**
      * \brief Build a CameraInfo entry entirely from self discovery, without any
@@ -82,6 +84,8 @@ class CameraSensorsParser : public JsonParserBase {
                           const std::string& sensorEntityOverride = std::string());
 
  private:
+    bool runProfile(const std::string& filename, const std::string& sensorModel,
+                    const std::string& sensorEntity);
     struct NvmDeviceInfo {
         std::string nodeName;
         int dataSize;

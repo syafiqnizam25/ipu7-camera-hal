@@ -30,14 +30,7 @@
             "ov05c10-uf-0",
             "lt6911gxd-1-0",
             "lt6911gxd-2-2",
-            "isx031-1-0",
-            "isx031-2-0",
-            "isx031-3-1",
-            "isx031-4-1",
-            "isx031-5-2",
-            "isx031-6-2",
-            "isx031-7-2",
-            "isx031-8-2",
+            "acpi",
             "ar0233-1-0",
             "ar0820-1-0",
             "ar0830-a-0",
@@ -47,14 +40,8 @@
             "ar0234-b-2"
         ],
         "autoDiscoverSensors": [
-            { "name": "isx031-1", "entity": "isx031 13-001a" },
-            { "name": "isx031-2", "entity": "isx031 14-001a" },
-            { "name": "isx031-3", "entity": "isx031 15-001a" },
-            { "name": "isx031-4", "entity": "isx031 16-001a" },
-            { "name": "isx031-5", "entity": "isx031 17-001a" },
-            { "name": "isx031-6", "entity": "isx031 18-001a" },
-            { "name": "isx031-7", "entity": "isx031 19-001a" },
-            { "name": "isx031-8", "entity": "isx031 20-001a" }
+            "acpi",
+            { "name": "ar0234", "profile": "ar0234" }
         ],
         "videoStreamNum" : 2
     }
